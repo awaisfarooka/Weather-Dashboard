@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Weather Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      /* Spinner animation */
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .spinner {
+        width: 2rem;
+        height: 2rem;
+        border: 3px solid #94a3b8;
+        border-top-color: transparent;
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+      }
+      /* Fade in */
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      .fade-in {
+        animation: fadeIn 0.4s ease-out;
+      }
+    </style>
+  </head>
+  <body
+    class="min-h-screen bg-gradient-to-br from-sky-50 to-blue-100 flex flex-col"
+  >
+    <!-- Header -->
+    <header
+      class="bg-white/80 backdrop-blur border-b px-4 py-4 sticky top-0 z-10"
+    >
+      <div class="max-w-3xl mx-auto flex items-center justify-between">
+        <h1 class="text-xl font-bold text-gray-800">🌤️ Weather Dashboard</h1>
+        <div class="flex gap-2">
+          <button
+            id="tempToggle"
+            onclick="toggleTemp()"
+            class="px-3 py-1 text-sm rounded-md border border-gray-300 hover:bg-gray-100 transition font-medium"
+          >
+            °C
+          </button>
+          <button
+            id="windToggle"
+            onclick="toggleWind()"
+            class="px-3 py-1 text-sm rounded-md border border-gray-300 hover:bg-gray-100 transition font-medium"
+          >
+            km/h
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-3xl mx-auto w-full px-4 py-8">
+      <!-- Search Form -->
+      <section aria-label="Search for a city">
+        <form
+          id="searchForm"
+          class="flex gap-2 mb-6"
+          onsubmit="handleSubmit(event)"
+        >
+          <input
+            id="cityInput"
+            type="text"
+            placeholder="Enter city name..."
+            class="flex-1 px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-sky-400 text-base"
+            aria-label="City name"
+            required
+          />
+          <button
+            id="searchBtn"
+            type="submit"
+            class="px-6 py-3 bg-sky-500 text-white rounded-lg hover:bg-sky-600 disabled:opacity-50 transition font-medium"
+          >
+            Search
+          </button>
+        </form>
+
+        <!-- Quick City Buttons -->
+        <div id="quickCities" class="flex flex-wrap gap-2 mb-4">
+          <button
+            onclick="quickSearch('London')"
+            class="px-3 py-1.5 text-sm rounded-full border border-gray-300 bg-white hover:bg-sky-50 transition"
+          >
+            🇬🇧 London
+          </button>
+          <button
+            onclick="quickSearch('New York')"
+            class="px-3 py-1.5 text-sm rounded-full border border-gray-300 bg-white hover:bg-sky-50 transition"
+          >
+            🇺🇸 New York
+          </button>
+          <button
+            onclick="quickSearch('Tokyo')"
+            class="px-3 py-1.5 text-sm rounded-full border border-gray-300 bg-white hover:bg-sky-50 transition"
+          >
+            🇯🇵 Tokyo
+          </button>
+          <button
+            onclick="quickSearch('Paris')"
+            class="px-3 py-1.5 text-sm rounded-full border border-gray-300 bg-white hover:bg-sky-50 transition"
+          >
+            🇫🇷 Paris
+          </button>
+          <button
+            onclick="quickSearch('Sydney')"
+            class="px-3 py-1.5 text-sm rounded-full border border-gray-300 bg-white hover:bg-sky-50 transition"
+          >
+            🇦🇺 Sydney
+          </button>
+          <button
+            onclick="quickSearch('Dubai')"
+            class="px-3 py-1.5 text-sm rounded-full border border-gray-300 bg-white hover:bg-sky-50 transition"
+          >
+            🇦🇪 Dubai
+          </button>
+          <button
+            onclick="quickSearch('Beijing')"
+            class="px-3 py-1.5 text-sm rounded-full border border-gray-300 bg-white hover:bg-sky-50 transition"
+          >
+            🇨🇳 Beijing
+          </button>
+          <button
+            onclick="quickSearch('São Paulo')"
+            class="px-3 py-1.5 text-sm rounded-full border border-gray-300 bg-white hover:bg-sky-50 transition"
+          >
+            🇧🇷 São Paulo
+          </button>
+        </div>
+
+        <!-- Recent Searches -->
+        <div id="recentSection" class="mb-4 hidden">
+          <p class="text-xs text-gray-500 mb-1">Recent:</p>
+          <div id="recentCities" class="flex flex-wrap gap-2"></div>
+        </div>
+      </section>
+
+      <!-- Loading -->
+      <div id="loading" class="text-center py-16 hidden">
+        <div class="spinner mx-auto"></div>
+        <p class="mt-3 text-gray-500">Fetching weather...</p>
+      </div>
+
+      <!-- Error -->
+      <div
+        id="errorMsg"
+        class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6 hidden fade-in"
+      ></div>
+
+      <!-- Weather Result -->
+      <div id="weatherResult" class="hidden fade-in">
+        <!-- Main Card -->
+        <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+          <!-- Top: gradient with main info -->
+          <div
+            id="weatherHeader"
+            class="bg-gradient-to-r from-sky-400 to-blue-500 p-6 text-white"
+          >
+            <p class="text-sm opacity-80">
+              📍 <span id="cityName"></span>, <span id="countryName"></span>
+            </p>
+            <div class="flex items-start gap-4 mt-2">
+              <span id="tempDisplay" class="text-7xl font-bold"></span>
+              <div class="mt-2">
+                <p
+                  id="descDisplay"
+                  class="text-2xl font-semibold capitalize"
+                ></p>
+                <p class="opacity-80 text-sm mt-1">
+                  Feels like <span id="feelsDisplay"></span>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Details Grid -->
+          <div
+            class="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-gray-100"
+          >
+            <div class="p-4 text-center">
+              <p class="text-xs text-gray-500 mb-1">💧 Humidity</p>
+              <p
+                id="humidityDisplay"
+                class="text-xl font-bold text-gray-800"
+              ></p>
+            </div>
+            <div class="p-4 text-center">
+              <p class="text-xs text-gray-500 mb-1">💨 Wind</p>
+              <p id="windDisplay" class="text-xl font-bold text-gray-800"></p>
+            </div>
+            <div class="p-4 text-center">
+              <p class="text-xs text-gray-500 mb-1">🌡️ Pressure</p>
+              <p
+                id="pressureDisplay"
+                class="text-xl font-bold text-gray-800"
+              ></p>
+            </div>
+            <div class="p-4 text-center">
+              <p class="text-xs text-gray-500 mb-1">👁️ Visibility</p>
+              <p
+                id="visibilityDisplay"
+                class="text-xl font-bold text-gray-800"
+              ></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="text-center py-16 text-gray-400">
+        <p class="text-5xl mb-4">⛅</p>
+        <p class="text-lg">Search for a city to get started</p>
+        <p class="text-sm mt-1">
+          Real-time weather data for any city worldwide
+        </p>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-center text-xs text-gray-400 py-4 border-t">
+      Weather Dashboard • Powered by wttr.in
+    </footer>
+
+    <!-- ====== JAVASCRIPT ====== -->
+    <script>
+      // State
+      let useCelsius = true;
+      let useKmh = true;
+      let lastData = null;
+
+      // DOM Elements
+      const cityInput = document.getElementById("cityInput");
+      const searchBtn = document.getElementById("searchBtn");
+      const loading = document.getElementById("loading");
+      const errorMsg = document.getElementById("errorMsg");
+      const weatherResult = document.getElementById("weatherResult");
+      const emptyState = document.getElementById("emptyState");
+      const quickCities = document.getElementById("quickCities");
+      const recentSection = document.getElementById("recentSection");
+      const recentCities = document.getElementById("recentCities");
+
+      // Load recent searches from localStorage
+      function loadRecent() {
+        try {
+          const saved = localStorage.getItem("weatherRecent");
+          if (saved) {
+            const list = JSON.parse(saved);
+            if (list.length > 0) {
+              recentCities.innerHTML = "";
+              list.forEach((city) => {
+                const btn = document.createElement("button");
+                btn.textContent = "📍 " + city;
+                btn.className =
+                  "px-3 py-1 text-sm rounded-full border border-gray-300 bg-white hover:bg-sky-50 transition";
+                btn.onclick = () => quickSearch(city);
+                recentCities.appendChild(btn);
+              });
+              recentSection.classList.remove("hidden");
+            }
+          }
+        } catch (e) {}
+      }
+
+      // Save recent search
+      function saveRecent(city) {
+        try {
+          let list = JSON.parse(localStorage.getItem("weatherRecent") || "[]");
+          list = list.filter((c) => c.toLowerCase() !== city.toLowerCase());
+          list.unshift(city);
+          list = list.slice(0, 5);
+          localStorage.setItem("weatherRecent", JSON.stringify(list));
+          loadRecent();
+        } catch (e) {}
+      }
+
+      // Toggle temperature unit
+      function toggleTemp() {
+        useCelsius = !useCelsius;
+        const btn = document.getElementById("tempToggle");
+        btn.textContent = useCelsius ? "°C" : "°F";
+        if (lastData) updateDisplay(lastData);
+      }
+
+      // Toggle wind unit
+      function toggleWind() {
+        useKmh = !useKmh;
+        const btn = document.getElementById("windToggle");
+        btn.textContent = useKmh ? "km/h" : "mph";
+        if (lastData) updateDisplay(lastData);
+      }
+
+      // Handle form submit
+      function handleSubmit(e) {
+        e.preventDefault();
+        const city = cityInput.value.trim();
+        if (city) fetchWeather(city);
+      }
+
+      // Quick search from button
+      function quickSearch(city) {
+        cityInput.value = city;
+        fetchWeather(city);
+      }
+
+      // Show/hide sections
+      function showLoading() {
+        loading.classList.remove("hidden");
+        errorMsg.classList.add("hidden");
+        weatherResult.classList.add("hidden");
+        emptyState.classList.add("hidden");
+        quickCities.classList.add("hidden");
+        searchBtn.disabled = true;
+        searchBtn.textContent = "...";
+      }
+
+      function hideLoading() {
+        loading.classList.add("hidden");
+        searchBtn.disabled = false;
+        searchBtn.textContent = "Search";
+      }
+
+      function showError(msg) {
+        errorMsg.textContent = "⚠️ " + msg;
+        errorMsg.classList.remove("hidden");
+        emptyState.classList.remove("hidden");
+        quickCities.classList.remove("hidden");
+      }
+
+      // Get gradient based on description
+      function getGradient(desc) {
+        const d = desc.toLowerCase();
+        if (d.includes("sunny") || d.includes("clear"))
+          return "from-amber-400 to-orange-400";
+        if (d.includes("cloud") || d.includes("overcast"))
+          return "from-slate-400 to-slate-500";
+        if (d.includes("rain") || d.includes("drizzle"))
+          return "from-sky-500 to-blue-600";
+        if (d.includes("snow") || d.includes("blizzard"))
+          return "from-sky-200 to-blue-300";
+        if (d.includes("thunder") || d.includes("storm"))
+          return "from-slate-600 to-purple-600";
+        if (d.includes("fog") || d.includes("mist"))
+          return "from-gray-400 to-gray-500";
+        return "from-sky-400 to-blue-500";
+      }
+
+      // Update display with data
+      function updateDisplay(data) {
+        document.getElementById("cityName").textContent = data.city;
+        document.getElementById("countryName").textContent = data.country;
+        document.getElementById("tempDisplay").textContent =
+          (useCelsius ? data.tempC : data.tempF) + "°";
+        document.getElementById("descDisplay").textContent = data.description;
+        document.getElementById("feelsDisplay").textContent =
+          (useCelsius ? data.feelsC : data.feelsF) + "°";
+        document.getElementById("humidityDisplay").textContent =
+          data.humidity + "%";
+        document.getElementById("windDisplay").textContent =
+          (useKmh ? data.windKmh : data.windMph) +
+          " " +
+          (useKmh ? "km/h" : "mph");
+        document.getElementById("pressureDisplay").textContent =
+          data.pressure + " hPa";
+        document.getElementById("visibilityDisplay").textContent =
+          data.visibility + " km";
+
+        // Change header gradient based on weather
+        const header = document.getElementById("weatherHeader");
+        header.className =
+          "bg-gradient-to-r p-6 text-white " + getGradient(data.description);
+      }
+
+      // Fetch weather from API
+      async function fetchWeather(city) {
+        showLoading();
+
+        try {
+          const response = await fetch(
+            "https://wttr.in/" + encodeURIComponent(city) + "?format=j1",
+          );
+
+          if (!response.ok) {
+            showError('City not found: "' + city + '". Please try again.');
+            return;
+          }
+
+          const data = await response.json();
+
+          if (!data.current_condition || data.current_condition.length === 0) {
+            showError('No weather data for "' + city + '". Try another city.');
+            return;
+          }
+
+          const c = data.current_condition[0];
+          const a = data.nearest_area && data.nearest_area[0];
+
+          const weatherData = {
+            city:
+              (a && a.areaName && a.areaName[0] && a.areaName[0].value) || city,
+            country:
+              (a && a.country && a.country[0] && a.country[0].value) || "",
+            tempC: parseInt(c.temp_C, 10),
+            tempF: parseInt(c.temp_F, 10),
+            feelsC: parseInt(c.FeelsLikeC, 10),
+            feelsF: parseInt(c.FeelsLikeF, 10),
+            description:
+              (c.weatherDesc && c.weatherDesc[0] && c.weatherDesc[0].value) ||
+              "",
+            humidity: parseInt(c.humidity, 10),
+            windKmh: parseInt(c.windspeedKmph, 10),
+            windMph: parseInt(c.windspeedMiles, 10),
+            pressure: parseInt(c.pressure, 10),
+            visibility: parseInt(c.visibility, 10),
+          };
+
+          lastData = weatherData;
+          updateDisplay(weatherData);
+          saveRecent(city);
+
+          weatherResult.classList.remove("hidden");
+          errorMsg.classList.add("hidden");
+          emptyState.classList.add("hidden");
+        } catch (err) {
+          if (err.name === "TypeError" && err.message.includes("fetch")) {
+            showError("Network error. Check your internet connection.");
+          } else {
+            showError("Something went wrong. Please try again.");
+          }
+        } finally {
+          hideLoading();
+        }
+      }
+
+      // Init: load recent searches
+      loadRecent();
+    </script>
+  </body>
+</html>
